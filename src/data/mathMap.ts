@@ -58,8 +58,8 @@ const twoStep: MapMathGenerator = {
     const item = pick(rng, ITEMS)
     if (grade === 2) {
       if (difficulty === 1) {
-        const a = randInt(rng, 12, 45)
-        const b = randInt(rng, 5, 30)
+        const a = randInt(rng, 25, 65)
+        const b = randInt(rng, 15, 34)
         const answer = a + b
         return {
           skill: 'Word problems',
@@ -81,20 +81,22 @@ const twoStep: MapMathGenerator = {
         }
       }
       const other = otherName(rng, name)
-      const a = randInt(rng, 15, 35)
-      const more = randInt(rng, 5, 20)
-      const answer = a + (a + more)
+      const a = randInt(rng, 25, 45)
+      const diff = randInt(rng, 6, 19)
+      const fewer = rng() < 0.5
+      const second = fewer ? a - diff : a + diff
+      const answer = a + second
       return {
         skill: 'Two-step word problems',
-        prompt: `${name} has ${a} ${item}. ${other} has ${more} more ${item} than ${name}. How many ${item} do they have in all?`,
-        ...numberOptions(rng, answer, [a + more, 2 * a, answer + more]),
-        explanation: `${other} has ${a} + ${more} = ${a + more}. Together: ${a} + ${a + more} = ${answer}.`,
+        prompt: `${name} has ${a} ${item}. ${other} has ${diff} ${fewer ? 'fewer' : 'more'} ${item} than ${name}. How many ${item} do they have in all?`,
+        ...numberOptions(rng, answer, [second, fewer ? 2 * a + diff : 2 * a - diff, a + diff, 2 * a]),
+        explanation: `${other} has ${a} ${fewer ? '−' : '+'} ${diff} = ${second}. Together: ${a} + ${second} = ${answer}.`,
       }
     }
 
     if (difficulty === 1) {
-      const groups = randInt(rng, 3, 6)
-      const each = randInt(rng, 3, 9)
+      const groups = randInt(rng, 4, 9)
+      const each = randInt(rng, 4, 9)
       const answer = groups * each
       return {
         skill: 'Multiplication word problems',
@@ -119,9 +121,9 @@ const twoStep: MapMathGenerator = {
         explanation: `${groups} × ${each} = ${product}. Then ${product} ${adds ? '+' : '−'} ${extra} = ${answer}.`,
       }
     }
-    const friends = randInt(rng, 3, 6)
+    const friends = randInt(rng, 3, 8)
     const each = randInt(rng, 4, 9)
-    const kept = randInt(rng, 3, 12)
+    const kept = randInt(rng, 3, 15)
     const total = friends * each + kept
     return {
       skill: 'Two-step word problems',
@@ -163,8 +165,18 @@ const equationChoice: MapMathGenerator = {
           explanation: `${name} started with ${a}, took some away (?), and ended with ${left}: ${a} − ? = ${left}.`,
         }
       }
-      const big = randInt(rng, 40, 95)
       const diff = randInt(rng, 8, 30)
+      if (rng() < 0.5) {
+        // "Fewer" points the other way: the unknown amount is the bigger one, so add.
+        const small = randInt(rng, 20, 65)
+        return {
+          skill: 'Represent word problems',
+          prompt: prompt(`${name} has ${small} ${item}. That is ${diff} fewer than ${other} has. How many ${item} does ${other} have?`),
+          ...textOptions(rng, `${small} + ${diff} = ?`, [`${small} − ${diff} = ?`, `${diff} − ? = ${small}`, `? + ${small} = ${diff}`]),
+          explanation: `${name} has ${diff} fewer, so ${other} has ${diff} more than ${name}. Add: ${small} + ${diff} = ?`,
+        }
+      }
+      const big = randInt(rng, 40, 95)
       return {
         skill: 'Represent word problems',
         prompt: prompt(`${name} has ${big} ${item}. That is ${diff} more than ${other} has. How many ${item} does ${other} have?`),
@@ -209,10 +221,13 @@ const inOutTable: MapMathGenerator = {
   make(rng, difficulty, grade) {
     const multiply = grade === 3
     const factor = multiply ? (difficulty === 1 ? pick(rng, [2, 5, 10]) : randInt(rng, 3, 9)) : difficulty === 1 ? pick(rng, [10, 5]) : randInt(rng, 3, 19)
-    const rule = (n: number) => (multiply ? n * factor : n + factor)
-    const ruleText = multiply ? `Multiply by ${factor}` : `Add ${factor}`
-    const start = multiply ? randInt(rng, 3, 5) : randInt(rng, 2, 40)
-    const inputs = [start]
+    const subtract = !multiply && difficulty > 1 && rng() < 0.5
+    const rule = (n: number) => (multiply ? n * factor : subtract ? n - factor : n + factor)
+    const verb = multiply ? 'Multiply by' : subtract ? 'Subtract' : 'Add'
+    const ruleText = `${verb} ${factor}`
+    const start = multiply ? randInt(rng, 3, 5) : subtract ? randInt(rng, factor + 5, 60) : randInt(rng, 2, 40)
+    // Harder multiplication tables skip around instead of counting up by 2.
+    const inputs = multiply && difficulty > 1 ? shuffle(rng, [2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 4).sort((a, b) => a - b) : [start]
     while (inputs.length < 4) inputs.push(inputs[inputs.length - 1] + (multiply ? 2 : randInt(rng, 1, 4)))
     const rows = inputs.map((n) => [String(n), String(rule(n))] as [string, string])
 
@@ -220,27 +235,26 @@ const inOutTable: MapMathGenerator = {
       const gap = rule(inputs[0]) - inputs[0]
       const wrong = multiply
         ? [`Add ${gap}`, `Multiply by ${factor + 1}`, `Add ${factor}`, `Multiply by ${factor - 1}`]
-        : [`Subtract ${factor}`, `Add ${factor + 1}`, `Add ${factor - 1}`, `Multiply by 2`]
+        : [`${subtract ? 'Add' : 'Subtract'} ${factor}`, `${verb} ${factor + 1}`, `${verb} ${factor - 1}`, `Multiply by 2`]
       return {
         skill: 'Input/output rules',
         visual: { kind: 'table', headers: ['In', 'Out'], rows },
         prompt: 'What is the rule for this table?',
         ...textOptions(rng, ruleText, wrong),
-        explanation: `Every Out number is the In number ${multiply ? `times ${factor}` : `plus ${factor}`}. Check each row: ${rows.map(([a, b]) => `${a} → ${b}`).join(', ')}.`,
+        explanation: `Every Out number is the In number ${multiply ? 'times' : subtract ? 'minus' : 'plus'} ${factor}. Check each row: ${rows.map(([a, b]) => `${a} → ${b}`).join(', ')}.`,
       }
     }
     const missingRow = difficulty === 1 ? 3 : randInt(rng, 1, 3)
     const missingInput = difficulty === 2 && rng() < 0.5
     const answer = missingInput ? inputs[missingRow] : rule(inputs[missingRow])
     const shown = rows.map((row, i) => (i === missingRow ? ((missingInput ? ['?', row[1]] : [row[0], '?']) as [string, string]) : row))
+    const [op, undo] = multiply ? ['×', '÷'] : subtract ? ['−', '+'] : ['+', '−']
     return {
       skill: 'Input/output rules',
       visual: { kind: 'table', headers: ['In', 'Out'], rows: shown },
       prompt: `The rule is "${ruleText}." What number goes where the ? is?`,
       ...numberOptions(rng, answer, missingInput ? [rule(answer), answer + factor, answer - 1] : [inputs[missingRow], answer + factor, answer - factor]),
-      explanation: missingInput
-        ? `Work backward: ${rule(answer)} ${multiply ? `÷ ${factor}` : `− ${factor}`} = ${answer}.`
-        : `${inputs[missingRow]} ${multiply ? '×' : '+'} ${factor} = ${answer}.`,
+      explanation: missingInput ? `Work backward: ${rule(answer)} ${undo} ${factor} = ${answer}.` : `${inputs[missingRow]} ${op} ${factor} = ${answer}.`,
     }
   },
 }
@@ -263,7 +277,7 @@ const equalExpressions: MapMathGenerator = {
   grades: [2, 3],
   make(rng, difficulty, grade) {
     if (grade === 2) {
-      const target = randInt(rng, 25, 80)
+      const target = randInt(rng, 35, 99)
       const sum = (total: number) => {
         const a = randInt(rng, 10, total - 10)
         return `${a} + ${total - a}`
@@ -514,12 +528,14 @@ const numberChoice: MapMathGenerator = {
       const low = randInt(rng, 2, 8) * 100 + randInt(rng, 0, 4) * 10
       const high = low + 50
       const inside = distinct(2, () => randInt(rng, low + 1, high - 1), () => true)
-      const outside = distinct(3, () => (rng() < 0.5 ? randInt(rng, low - 30, low - 1) : randInt(rng, high + 1, high + 30)), () => true)
+      // One end number is always a choice: it is not greater than or less than itself.
+      const edge = pick(rng, [low, high])
+      const near = distinct(2, () => (rng() < 0.5 ? randInt(rng, low - 12, low - 1) : randInt(rng, high + 1, high + 12)), () => true)
       return {
         skill: 'Compare numbers',
         prompt: `Which TWO numbers are greater than ${low} and less than ${high}?`,
-        ...multiOptions(rng, inside.map(String), outside.map(String)),
-        explanation: `${inside.join(' and ')} are between ${low} and ${high}. The others are less than ${low} or greater than ${high}.`,
+        ...multiOptions(rng, inside.map(String), [edge, ...near].map(String)),
+        explanation: `${inside.join(' and ')} are between ${low} and ${high}. ${edge} is not ${edge === low ? 'greater' : 'less'} than ${edge}. They are equal. The others are less than ${low} or greater than ${high}.`,
       }
     }
 
@@ -637,7 +653,7 @@ const elapsedTime: MapMathGenerator = {
 
     if (difficulty === 1) {
       const minute = randInt(rng, 0, 6) * 5
-      const duration = randInt(rng, 2, 5) * 5
+      const duration = randInt(rng, 3, 9) * 5
       const answer = addMinutes(hour, minute, duration)
       return {
         skill: 'Elapsed time',
@@ -659,7 +675,8 @@ const elapsedTime: MapMathGenerator = {
       }
     }
     const endMinute = randInt(rng, 0, 5) * 5
-    const duration = randInt(rng, 5, 10) * 5
+    // Up to 90 minutes, so some items cross back over more than one hour mark.
+    const duration = randInt(rng, 5, 18) * 5
     const answer = addMinutes(hour, endMinute, -duration)
     return {
       skill: 'Elapsed time',
@@ -679,34 +696,39 @@ const makingChange: MapMathGenerator = {
     const name = pick(rng, NAMES)
     const cents = (n: number) => formatCents(n)
     if (difficulty === 1) {
-      const price = randInt(rng, 3, 17) * 5
+      const price = randInt(rng, 11, 89)
       const answer = 100 - price
       return {
         skill: 'Money',
         prompt: `${name} pays $1.00 for a pencil that costs ${cents(price)}. How much change should ${name} get?`,
-        ...numberOptions(rng, answer, [price, answer + 10, answer - 5], cents),
+        ...numberOptions(rng, answer, [price, answer + 10, answer - 10], cents),
         explanation: `$1.00 is 100¢. 100¢ − ${price}¢ = ${answer}¢.`,
       }
     }
     if (difficulty === 2) {
-      const [a, b] = distinct(2, () => randInt(rng, 2, 9) * 5, () => true)
+      const [a, b] = distinct(2, () => randInt(rng, 11, 45), () => true)
       const answer = 100 - a - b
       return {
         skill: 'Money',
         prompt: `${name} buys an eraser for ${cents(a)} and a sticker for ${cents(b)}. ${name} pays with $1.00. How much change should ${name} get?`,
-        ...numberOptions(rng, answer, [a + b, 100 - a, 100 - b], cents),
+        ...numberOptions(rng, answer, [a + b, 100 - a, 100 - b, answer + 10], cents),
         explanation: `${a}¢ + ${b}¢ = ${a + b}¢. 100¢ − ${a + b}¢ = ${answer}¢.`,
       }
     }
-    const quarters = randInt(rng, 1, 2)
-    const dimes = randInt(rng, 1, 3)
-    const nickels = randInt(rng, 0, 2)
-    const have = quarters * 25 + dimes * 10 + nickels * 5
+    const coins = [
+      { count: randInt(rng, 1, 2), one: 'quarter', many: 'quarters', value: 25 },
+      { count: randInt(rng, 1, 3), one: 'dime', many: 'dimes', value: 10 },
+      { count: randInt(rng, 0, 2), one: 'nickel', many: 'nickels', value: 5 },
+      { count: randInt(rng, 0, 4), one: 'penny', many: 'pennies', value: 1 },
+    ].filter((coin) => coin.count > 0)
+    const words = coins.map((coin) => `${coin.count} ${coin.count === 1 ? coin.one : coin.many}`)
+    const list = words.length === 2 ? words.join(' and ') : `${words.slice(0, -1).join(', ')}, and ${words[words.length - 1]}`
+    const have = coins.reduce((sum, coin) => sum + coin.count * coin.value, 0)
     const answer = 100 - have
     return {
       skill: 'Money',
-      prompt: `${name} has ${quarters} quarter${quarters > 1 ? 's' : ''}${nickels === 0 ? ' and' : ','} ${dimes} dime${dimes > 1 ? 's' : ''}${nickels === 0 ? '' : `, and ${nickels} nickel${nickels === 1 ? '' : 's'}`}. A toy costs $1.00. How much more money does ${name} need?`,
-      ...numberOptions(rng, answer, [have, answer + 10, answer - 5], cents),
+      prompt: `${name} has ${list}. A toy costs $1.00. How much more money does ${name} need?`,
+      ...numberOptions(rng, answer, [have, answer + 10, answer - 5, answer + 1], cents),
       explanation: `${name} has ${have}¢. 100¢ − ${have}¢ = ${answer}¢ more.`,
     }
   },
