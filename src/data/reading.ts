@@ -12,6 +12,7 @@ import { SET_G_PASSAGES, SET_G_WORDS } from './readingSetG'
 import { SET_H_PASSAGES, SET_H_WORDS } from './readingSetH'
 import { SET_I_PASSAGES, SET_I_WORDS } from './readingSetI'
 import { SET_J_PASSAGES, SET_J_WORDS } from './readingSetJ'
+import { SET_K_PASSAGES, SET_K_WORDS } from './readingSetK'
 import type { Grade, Passage, Question, ReadingStrand } from './types'
 
 type ReadingSet = { passages: Record<Grade, PassageSet[]>; words: Record<Grade, ItemSpec[]> }
@@ -27,12 +28,13 @@ export const READING_SETS = {
   H: { passages: SET_H_PASSAGES, words: SET_H_WORDS },
   I: { passages: SET_I_PASSAGES, words: SET_I_WORDS },
   J: { passages: SET_J_PASSAGES, words: SET_J_WORDS },
+  K: { passages: SET_K_PASSAGES, words: SET_K_WORDS },
 } satisfies Record<string, ReadingSet>
 
 export type ReadingSetId = keyof typeof READING_SETS
 
 /** Which hand-written set students see. Change this to rotate sets; generated passages are always included. */
-export const ACTIVE_READING_SET: ReadingSetId = 'J'
+export const ACTIVE_READING_SET: ReadingSetId = 'K'
 
 const GENERATED_RAW: Record<Grade, unknown> = { 2: generatedGrade2, 3: generatedGrade3 }
 
